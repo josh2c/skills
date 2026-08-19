@@ -36,6 +36,12 @@ The manifest and outputs belong to the project, not to this repo. See
 `skills/system-atlas/ATLAS-MANIFEST.md` for the schema and `skills/system-atlas/SKILL.md` for the
 procedure.
 
+## Credit
+
+The isometric technical-drawing style of these maps — hatched 3D structures on a grid, a legend
+sidebar, an explainer panel, payloads moving along real paths — is inspired by
+[@fleetingbits](https://x.com/fleetingbits/status/2088016749849682120)' repository visualizations.
+
 ## Run the build directly
 
 ```
