@@ -1,0 +1,45 @@
+# josh-skills
+
+Agent skills by Josh Garcia, installable as a Claude Code plugin.
+
+| Skill | What it does |
+|---|---|
+| **system-atlas** | Generate or refresh an isometric, file-cited system map of any repository: structures as 3D buildings on a grid, real control/data flows as animated payloads, step-by-step traces, code snippets extracted from anchors, metrics measured from the tree at build time. A deterministic Node script owns the facts; the skill owns the judgment. |
+| `atlas` | Alias: `/atlas` → `system-atlas`. |
+
+## Install
+
+Managed (auto-updates):
+
+```
+claude plugins install josh-skills
+```
+
+Or copy the skill files into your project so you can edit them:
+
+```
+npx skills@latest add josh2c/skills
+```
+
+Then in any repo:
+
+```
+/atlas
+```
+
+First run **bootstraps** `.atlas/manifest.json` for the repo (you curate it); later runs **refresh**
+it — fix drift, re-measure, re-read only the prose whose code changed — and re-render
+`.atlas/atlas.html`. Add `--shareable` for a build that drops Condition notes, snippets and
+`<!--internal-->` passages.
+
+The manifest and outputs belong to the project, not to this repo. See
+`skills/system-atlas/ATLAS-MANIFEST.md` for the schema and `skills/system-atlas/SKILL.md` for the
+procedure.
+
+## Run the build directly
+
+```
+node skills/system-atlas/scripts/build.mjs --manifest .atlas/manifest.json [--shareable] [--allow-drift]
+```
+
+Node ≥ 20, no dependencies.

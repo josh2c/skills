@@ -1,0 +1,21 @@
+{
+  "name": "josh",
+  "owner": {
+    "name": "Josh Garcia",
+    "url": "https://github.com/josh2c"
+  },
+  "description": "Josh Garcia's skills, installable as a Claude Code plugin.",
+  "plugins": [
+    {
+      "name": "josh-skills",
+      "source": "./",
+      "description": "system-atlas: an isometric, file-cited, regenerable system map for any repo.",
+      "category": "engineering",
+      "keywords": [
+        "architecture",
+        "system-map",
+        "documentation"
+      ]
+    }
+  ]
+}

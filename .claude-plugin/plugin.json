@@ -1,0 +1,22 @@
+{
+  "name": "josh-skills",
+  "version": "0.1.0",
+  "description": "Josh Garcia's agent skills. system-atlas: generate and refresh an isometric, file-cited system map of any repository from a curated manifest.",
+  "author": {
+    "name": "Josh Garcia",
+    "url": "https://github.com/josh2c"
+  },
+  "repository": "https://github.com/josh2c/skills",
+  "license": "MIT",
+  "keywords": [
+    "architecture",
+    "system-map",
+    "isometric",
+    "documentation",
+    "skills"
+  ],
+  "skills": [
+    "./skills/system-atlas",
+    "./skills/atlas"
+  ]
+}

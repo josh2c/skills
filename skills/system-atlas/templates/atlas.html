@@ -1,0 +1,649 @@
+<meta charset="utf-8">
+<title>System Atlas</title>
+<style>
+  :root{
+    --paper:#e4e6d4;
+    --paper-2:#ebecdd;
+    --paper-3:#dde0ca;
+    --face-top:#eef0e0;
+    --face-mid:#e7e9d7;
+    --ink:#20281f;
+    --ink-soft:rgba(32,40,31,.62);
+    --ink-faint:rgba(32,40,31,.34);
+    --line:rgba(32,40,31,.85);
+    --grid:rgba(32,40,31,.10);
+    --accent:#274f40;
+    --accent-ink:#e9ecdb;
+    --payload:#a83c1c;
+    --warn:#8a5a18;
+    --sans:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:var(--sans);
+    font-size:13px;
+    line-height:1.55;
+    overflow:hidden;
+  }
+  #app{display:grid;grid-template-rows:56px minmax(0,1fr);grid-template-columns:minmax(0,1fr);height:100vh}
+
+  /* ── header ── */
+  header{
+    display:flex;align-items:stretch;border-bottom:1.5px solid var(--line);
+    background:var(--paper-2);min-width:0;overflow:hidden;
+  }
+  #h-stats{min-width:0;overflow:hidden}
+  .hstat{padding:8px 14px 6px;border-right:1px solid var(--ink-faint);min-width:0;overflow:hidden;flex-shrink:1}
+  .hstat .k{font-size:9.5px;letter-spacing:.14em;color:var(--ink-soft);text-transform:uppercase;white-space:nowrap}
+  .hstat .v{font-size:15px;font-weight:700;white-space:nowrap}
+  .hstat .v small{font-weight:400;color:var(--ink-soft);font-size:12px}
+  .hspace{flex:1}
+  .hbtns{display:flex;align-items:center;gap:8px;padding:0 14px}
+  button.ctl{
+    font-family:var(--sans);font-size:10.5px;letter-spacing:.10em;text-transform:uppercase;
+    background:var(--paper-2);color:var(--ink);border:1.5px solid var(--line);
+    padding:6px 12px;cursor:pointer;white-space:nowrap;
+  }
+  button.ctl:hover{background:var(--face-top)}
+  button.ctl:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  button.ctl.active{background:var(--ink);color:var(--accent-ink)}
+  select.ctl{appearance:none;-webkit-appearance:none;padding-right:22px;background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(135deg,var(--ink) 50%,transparent 50%);background-position:calc(100% - 12px) 12px,calc(100% - 8px) 12px;background-size:4px 4px;background-repeat:no-repeat;max-width:230px;text-overflow:ellipsis}
+
+  /* ── main ── */
+  #main{display:grid;grid-template-columns:236px minmax(0,1fr) minmax(300px,420px);min-height:0;min-width:0}
+  @media (max-width:1100px){ #main{grid-template-columns:200px minmax(0,1fr) 320px} }
+  @media (max-width:900px){
+    #main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+    #legend{display:none}
+    #panel{border-left:0;border-top:1.5px solid var(--line)}
+    #h-stats{display:none !important}
+    .hbtns{padding:0 8px;gap:4px} button.ctl{padding:5px 8px;font-size:9.5px}
+  }
+
+  /* legend */
+  #legend{
+    border-right:1.5px solid var(--line);overflow-y:auto;background:var(--paper);
+    padding:10px 10px 40px;scrollbar-width:thin;
+  }
+  #legend h2{font-size:10px;letter-spacing:.16em;color:var(--ink-soft);font-weight:600;margin:4px 2px 8px}
+  #legend h3{font-size:9.5px;letter-spacing:.15em;color:var(--ink-soft);font-weight:600;margin:16px 2px 6px}
+  .litem{
+    display:flex;align-items:baseline;gap:7px;border:1.2px solid var(--line);
+    background:var(--paper-2);padding:5px 8px;margin-bottom:5px;cursor:pointer;
+    font-size:11px;letter-spacing:.04em;
+  }
+  .litem:hover,.litem.hot{background:var(--face-top);box-shadow:2.5px 2.5px 0 rgba(32,40,31,.28)}
+  .litem.pinned{background:var(--ink);color:var(--accent-ink)}
+  .litem.pinned .lcode,.litem.pinned .lmetric{color:var(--accent-ink);opacity:.75}
+  .litem .lcode{font-size:9px;color:var(--ink-soft);min-width:16px}
+  .litem .lname{text-transform:uppercase;font-weight:600;flex:1}
+  .litem .lmetric{font-size:9.5px;color:var(--ink-soft);white-space:nowrap}
+
+  /* canvas */
+  #stage{position:relative;overflow:hidden;background:var(--paper);min-width:0}
+  #stage svg{display:block;width:100%;height:100%;cursor:grab}
+  #stage svg.panning{cursor:grabbing}
+  #zoomctl{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:6px}
+  #zoomctl button{width:28px;height:26px;font-size:14px;padding:0}
+  #hints{
+    position:absolute;left:0;right:0;bottom:0;padding:7px 16px;
+    font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--ink-soft);
+    background:linear-gradient(to top,var(--paper) 60%,transparent);pointer-events:none;
+    white-space:nowrap;overflow:hidden;
+  }
+  #tip{
+    position:absolute;pointer-events:none;display:none;z-index:5;
+    background:var(--ink);color:var(--accent-ink);padding:4px 9px;
+    font-size:10.5px;letter-spacing:.05em;max-width:300px;line-height:1.45;
+  }
+
+  /* explainer panel */
+  #panel{border-left:1.5px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--paper-2)}
+  #tabs{display:flex;border-bottom:1.5px solid var(--line);flex:none}
+  #tabs button{
+    flex:1;font-family:var(--sans);font-size:10px;letter-spacing:.15em;text-transform:uppercase;
+    padding:10px 4px;border:0;background:var(--paper-2);color:var(--ink-soft);cursor:pointer;
+  }
+  #tabs button.on{background:var(--ink);color:var(--accent-ink)}
+  #tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  #tracebar{flex:none;border-bottom:1.5px solid var(--line);background:var(--paper);padding:8px 12px 10px}
+  .tb-flows{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+  .tb-flow{font-family:var(--sans);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;border:1.2px solid var(--line);background:var(--paper-2);padding:3px 8px;cursor:pointer;color:var(--ink)}
+  .tb-flow.on{background:var(--ink);color:var(--accent-ink)}
+  .tb-flow:focus-visible{outline:2px solid var(--accent)}
+  .tb-row{display:flex;align-items:center;gap:8px}
+  .tb-btn{padding:5px 9px;font-size:10px}
+  .tb-btn:disabled{opacity:.35;cursor:default}
+  .tb-dots{flex:1;display:flex;align-items:center;gap:0;min-width:0}
+  .tb-dot{flex:1;height:22px;position:relative;cursor:pointer;background:none;border:0;padding:0}
+  .tb-dot::before{content:'';position:absolute;left:0;right:0;top:10px;height:1.5px;background:var(--ink-faint)}
+  .tb-dot::after{content:'';position:absolute;left:50%;top:6px;width:9px;height:9px;transform:translateX(-50%) rotate(45deg);background:var(--paper);border:1.5px solid var(--ink)}
+  .tb-dot.done::after{background:var(--ink)}
+  .tb-dot.on::after{background:var(--payload);border-color:var(--payload);width:11px;height:11px;top:5px}
+  .tb-dot:first-child::before{left:50%} .tb-dot:last-child::before{right:50%}
+  .tb-dot:focus-visible::after{outline:2px solid var(--accent);outline-offset:2px}
+  .tb-dot span{position:absolute;left:0;right:0;top:-100vh;opacity:0}
+  #pbody .flowlist .edgechip{display:flex;justify-content:space-between;align-items:baseline;gap:10px;cursor:pointer}
+  #pbody .flowlist .edgechip:hover{background:var(--face-top)}
+  #pbody .flowlist small{color:var(--ink-soft);white-space:nowrap}
+  #pbody .flowcard{border:1.2px solid var(--line);background:var(--paper);padding:8px 10px;margin-bottom:6px;cursor:pointer}
+  #pbody .flowcard:hover{background:var(--face-top);box-shadow:2.5px 2.5px 0 rgba(32,40,31,.28)}
+  #pbody .fc-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:12px}
+  #pbody .fc-actor{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:2px 0 4px;font-weight:600}
+  #pbody .fc-desc{font-size:11.5px;color:var(--ink);line-height:1.5;max-width:60ch}
+  #pbody .flowintro{border-left:3px solid var(--accent);background:var(--paper);padding:8px 10px;margin:0 0 12px;font-size:12px;line-height:1.5;max-width:62ch}
+  #pbody{overflow-y:auto;padding:18px 22px 60px;scrollbar-width:thin}
+  #pbody .crumb{font-size:9.5px;letter-spacing:.18em;color:var(--ink-soft);text-transform:uppercase;margin-bottom:6px}
+  #pbody h1{font-size:21px;font-weight:700;letter-spacing:.01em;line-height:1.2;margin-bottom:4px;text-wrap:balance}
+  #pbody .sub{font-size:11px;color:var(--ink-soft);margin-bottom:14px}
+  #pbody h4{
+    font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-soft);
+    border-bottom:1px solid var(--line);padding-bottom:4px;margin:20px 0 10px;font-weight:600;
+  }
+  #pbody p{margin-bottom:11px;max-width:62ch}
+  #pbody mark{
+    background:var(--ink);color:var(--accent-ink);padding:1px 5px;
+    -webkit-box-decoration-break:clone;box-decoration-break:clone;
+  }
+  #pbody mark.g{background:var(--accent)}
+  #pbody mark.r{background:var(--payload)}
+  #pbody .file{
+    display:block;font-size:10.5px;color:var(--ink);background:var(--paper);
+    border:1px solid var(--ink-faint);padding:3px 8px;margin-bottom:4px;
+    overflow-x:auto;white-space:nowrap;scrollbar-width:none;
+  }
+  #pbody .file b{color:var(--ink-soft);font-weight:400}
+  #pbody ul{margin:0 0 11px 16px}
+  #pbody li{margin-bottom:6px;max-width:60ch}
+  #pbody .cond{border-left:3px solid var(--warn);padding:6px 10px;background:var(--paper);margin-bottom:8px;font-size:12px}
+  #pbody .edgechip{font-size:10.5px;border:1px solid var(--ink-faint);background:var(--paper);padding:4px 8px;margin-bottom:4px;display:block}
+  #pbody .edgechip b{font-weight:700}
+  #pbody .trace-nav{display:flex;gap:8px;margin:14px 0}
+  #pbody table{border-collapse:collapse;font-size:11px;margin-bottom:12px}
+  #pbody td{border:1px solid var(--ink-faint);padding:3px 8px;vertical-align:top}
+  #pbody .snip{margin-bottom:18px}
+  #pbody .snip .loc{font-size:10px;letter-spacing:.06em;color:var(--ink-soft);display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+  #pbody .snip .loc b{color:var(--ink);font-weight:700}
+  #pbody .snip .loc .repo{border:1px solid var(--ink-faint);padding:0 5px}
+  #pbody .snip pre{
+    background:var(--ink);color:var(--accent-ink);font-size:10.5px;line-height:1.5;
+    padding:10px 12px;overflow-x:auto;tab-size:2;white-space:pre;max-width:100%;
+  }
+  #pbody .snip .why{font-size:11.5px;color:var(--ink);margin-top:6px;border-left:3px solid var(--accent);padding:4px 8px;background:var(--paper)}
+  #pbody .empty{color:var(--ink-soft);font-style:italic}
+
+  /* svg text */
+  text{font-family:var(--sans);fill:var(--ink)}
+  .blabel{font-size:11px;font-weight:700;letter-spacing:.06em}
+  .bmetric{font-size:8.5px;fill:var(--ink-soft);letter-spacing:.04em}
+  .zlabel{font-size:9px;fill:var(--ink-soft);letter-spacing:.22em}
+  .struct{cursor:pointer}
+  .struct .faces{transition:opacity .15s}
+  .dim .struct .faces,.dim .edge,.dim .zone{opacity:.13}
+  .dim .struct.lit .faces,.dim .edge.lit{opacity:1}
+  .struct.hot .top-face{fill:#f6f7e8}
+  .edgeline{fill:none;stroke:var(--line);stroke-width:1.1}
+  .edgeline.thick{stroke-width:1.8}
+  .edgeline.dashed{stroke-dasharray:5 4;stroke-width:1}
+  .edge-hit{fill:none;stroke:transparent;stroke-width:11;cursor:pointer}
+  .payload-d{fill:var(--payload);stroke:none}
+  .junction{fill:var(--ink)}
+  @media (prefers-reduced-motion: reduce){ .payload-d{display:none} }
+</style>
+
+<div id="app">
+  <header>
+    <div class="hstat"><div class="k">Repository</div><div class="v" id="h-repo"></div></div>
+    <div id="h-stats" style="display:flex"></div>
+    <div class="hspace"></div>
+    <div class="hbtns">
+      <button class="ctl" id="b-flow">⏸ Pause the flow</button>
+      <button class="ctl" id="b-trace">Trace a flow</button>
+      <button class="ctl" id="b-reset">Reset view</button>
+    </div>
+  </header>
+  <div id="main">
+    <nav id="legend" aria-label="System legend"><h2>THE SYSTEM</h2><div id="lgroups"></div></nav>
+    <div id="stage">
+      <svg id="iso" role="img" aria-label="Isometric system map"></svg>
+      <div id="zoomctl"><button class="ctl" id="z-in">+</button><button class="ctl" id="z-out">−</button></div>
+      <div id="hints">HOVER TO READ · CLICK TO PIN · DRAG TO PAN · SCROLL TO ZOOM · TRACE ONE STEP WALKS A REAL SESSION</div>
+      <div id="tip"></div>
+    </div>
+    <aside id="panel">
+      <div id="tabs">
+        <button id="t-what" class="on">What it does</button>
+        <button id="t-how">How it's built</button>
+        <button id="t-code">Code</button>
+      </div>
+      <div id="tracebar" hidden>
+        <div class="tb-flows" id="tb-flows"></div>
+        <div class="tb-row">
+          <button class="ctl tb-btn" id="tb-back" aria-label="Previous step">← Back</button>
+          <div class="tb-dots" id="tb-dots" role="tablist" aria-label="Trace steps"></div>
+          <button class="ctl tb-btn" id="tb-next" aria-label="Next step">Next →</button>
+        </div>
+      </div>
+      <div id="pbody"></div>
+    </aside>
+  </div>
+</div>
+
+<script id="data">
+window.ATLAS = /*__ATLAS_DATA__*/{};
+</script>
+
+<script>
+(() => {
+const D = window.ATLAS;
+if (!D.structures) { document.getElementById('pbody').innerHTML = '<p style="margin-top:20px">No atlas data — run scripts/build.mjs.</p>'; return; }
+if (D.meta && D.meta.title) document.title = D.meta.title;
+
+/* ───────── iso math ───────── */
+const TW = 26, TH = 13;           // half tile width/height in px
+const iso = (x, y, z=0) => [ (x - y) * TW, (x + y) * TH - z ];
+const P = (pt) => pt[0].toFixed(1) + ',' + pt[1].toFixed(1);
+
+const svg = document.getElementById('iso');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs={}, parent) => {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+};
+
+/* defs: hatching */
+const defs = el('defs', {}, svg);
+function hatch(id, spacing, angle, w) {
+  const p = el('pattern', {id, width:spacing, height:spacing, patternUnits:'userSpaceOnUse', patternTransform:`rotate(${angle})`}, defs);
+  el('line', {x1:0,y1:0,x2:0,y2:spacing, stroke:'rgba(32,40,31,.5)','stroke-width':w}, p);
+  return id;
+}
+hatch('hL', 4.2, 24, .8);    // left faces: dense
+hatch('hR', 6.5, -36, .7);   // right faces: sparse
+hatch('hF', 3.2, 24, .9);    // extra-dense (special)
+hatch('hZ', 7, 90, .6);      // flat platforms
+
+const world = el('g', {id:'world'}, svg);
+const gridG = el('g', {}, world);
+const zoneG = el('g', {}, world);
+const edgeG = el('g', {}, world);
+const structG = el('g', {}, world);
+const flowG = el('g', {}, world);
+
+/* ───────── floor grid ───────── */
+(function grid(){
+  const N = D.gridN || 34, M = D.gridM || 34;
+  for (let i=0;i<=N;i++){
+    el('polyline',{points:[iso(i,0),iso(i,M)].map(P).join(' '),fill:'none',stroke:'var(--grid)','stroke-width':.7},gridG);
+  }
+  for (let j=0;j<=M;j++){
+    el('polyline',{points:[iso(0,j),iso(N,j)].map(P).join(' '),fill:'none',stroke:'var(--grid)','stroke-width':.7},gridG);
+  }
+})();
+
+/* ───────── zones (dashed floor outlines) ───────── */
+for (const z of (D.zones||[])){
+  const pts = z.poly.map(([x,y]) => iso(x,y));
+  el('polygon',{points:pts.map(P).join(' '),fill:'none',stroke:'var(--ink-faint)','stroke-width':1,'stroke-dasharray':'6 5',class:'zone'},zoneG);
+  const lp = iso(z.label[0], z.label[1]);
+  el('text',{x:lp[0],y:lp[1],class:'zlabel','text-anchor':z.anchor||'start'},zoneG).textContent = z.name;
+}
+
+/* ───────── edges ───────── */
+const edgeEls = {};
+for (const e of D.edges){
+  const pts = e.pts.map(([x,y]) => iso(x,y));
+  const d = 'M' + pts.map(P).join(' L');
+  const g = el('g',{class:'edge','data-id':e.id},edgeG);
+  el('path',{d,class:'edgeline'+(e.style==='dashed'?' dashed':'')+(e.style==='thick'?' thick':'')},g);
+  if (e.junctions !== false){
+    for (let i=1;i<pts.length-1;i++){
+      el('path',{d:`M${pts[i][0]},${pts[i][1]-3.2} l3.2,3.2 l-3.2,3.2 l-3.2,-3.2 Z`,class:'junction'},g);
+    }
+  }
+  const hit = el('path',{d,class:'edge-hit'},g);
+  hit.addEventListener('mousemove',(ev)=>showTip(ev, `<b>${esc(e.from)} → ${esc(e.to)}</b><br>${esc(e.payload)}`));
+  hit.addEventListener('mouseleave',hideTip);
+  edgeEls[e.id] = {g, path:g.querySelector('.edgeline'), e};
+}
+
+/* ───────── structures ───────── */
+const structEls = {};
+const sorted = [...D.structures].sort((a,b)=>(a.gx+a.gy+(a.w+a.d)/2)-(b.gx+b.gy+(b.w+b.d)/2));
+for (const s of sorted){
+  const g = el('g',{class:'struct','data-id':s.id,tabindex:0,role:'button','aria-label':s.name},structG);
+  const faces = el('g',{class:'faces'},g);
+  const {gx,gy,w,d} = s;
+  const drawPrism = (z0, z1, topFill) => {
+    const A=iso(gx,gy,z1), B=iso(gx+w,gy,z1), C=iso(gx+w,gy+d,z1), Dd=iso(gx,gy+d,z1);
+    const A0=iso(gx,gy,z0), C0=iso(gx+w,gy+d,z0), D0=iso(gx,gy+d,z0), B0=iso(gx+w,gy,z0);
+    // left face (SW, from D to C)
+    el('polygon',{points:[Dd,C,C0,D0].map(P).join(' '),fill:'var(--face-mid)',stroke:'var(--line)','stroke-width':1.1},faces);
+    el('polygon',{points:[Dd,C,C0,D0].map(P).join(' '),fill:`url(#${s.hatch||'hL'})`,stroke:'none'},faces);
+    // right face (SE, from C to B)
+    el('polygon',{points:[C,B,B0,C0].map(P).join(' '),fill:'var(--face-mid)',stroke:'var(--line)','stroke-width':1.1},faces);
+    el('polygon',{points:[C,B,B0,C0].map(P).join(' '),fill:'url(#hR)',stroke:'none'},faces);
+    // top face
+    el('polygon',{points:[A,B,C,Dd].map(P).join(' '),fill:topFill,stroke:'var(--line)','stro-width':1.1,'stroke-width':1.1,class:'top-face'},faces);
+    return {A,B,C,Dd};
+  };
+  let top;
+  if (s.slabs && s.slabs>1){
+    const per = s.h/s.slabs;
+    for (let i=0;i<s.slabs;i++){
+      top = drawPrism(i*per, (i+1)*per - (i<s.slabs-1?1.5:0), i<s.slabs-1?'var(--face-mid)':'var(--face-top)');
+    }
+  } else {
+    top = drawPrism(0, s.h, s.h<=6 ? 'var(--paper-3)' : 'var(--face-top)');
+  }
+  // label at top-face centroid
+  const c = iso(gx+w/2, gy+d/2, s.h);
+  const t1 = el('text',{x:c[0],y:c[1]+(s.labelDy??0),class:'blabel','text-anchor':'middle'},g);
+  t1.textContent = s.code;
+  if (s.metric){
+    el('text',{x:c[0],y:c[1]+11+(s.labelDy??0),class:'bmetric','text-anchor':'middle'},g).textContent = s.metric;
+  }
+  g.addEventListener('mouseenter',()=>{ setHot(s.id,true); if(!state.pinned && !state.tracing) showStruct(s.id); });
+  g.addEventListener('mousemove',(ev)=>showTip(ev,`<b>${esc(s.name)}</b><br>${esc(s.tip||'')}`));
+  g.addEventListener('mouseleave',()=>{ setHot(s.id,false); hideTip(); /* last-hovered stays in the panel */ });
+  g.addEventListener('click',(ev)=>{ ev.stopPropagation(); pin(s.id); });
+  g.addEventListener('keydown',(ev)=>{ if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();pin(s.id);} });
+  structEls[s.id] = {g, s};
+}
+
+/* ───────── payload markers ───────── */
+const movers = [];
+{
+  let k = 0;
+  for (const e of D.edges){
+    if (!e.animate) continue;
+    const path = edgeEls[e.id].path;
+    const len = path.getTotalLength();
+    const m = el('path',{d:'M0,-4 L4,0 L0,4 L-4,0 Z',class:'payload-d'},flowG);
+    m.addEventListener('mousemove',(ev)=>showTip(ev,`<b>${esc(e.from)} → ${esc(e.to)}</b><br>${esc(e.payload)}`));
+    m.addEventListener('mouseleave',hideTip);
+    movers.push({m, path, len, t: (k*0.37)%1, speed: 0.028 + (k%3)*0.006, edge:e});
+    k++;
+  }
+}
+let flowing = true, lastT = performance.now();
+function tick(now){
+  const dt = Math.min((now-lastT)/1000, .1); lastT = now;
+  if (flowing && !state.tracing){
+    for (const mv of movers){
+      mv.t += mv.speed*dt*(60/ (mv.len/18));
+      if (mv.t>1) mv.t = 0;
+      const p = mv.path.getPointAtLength(mv.t*mv.len);
+      mv.m.setAttribute('transform',`translate(${p.x},${p.y})`);
+      mv.m.style.display = '';
+    }
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+/* ───────── pan / zoom ───────── */
+let view = {x:0,y:0,k:1};
+function fitView(){
+  const bb = world.getBBox();
+  const W = svg.clientWidth, H = svg.clientHeight;
+  const k = Math.min(W/(bb.width+80), H/(bb.height+80));
+  view = {k, x: W/2 - (bb.x+bb.width/2)*k, y: H/2 - (bb.y+bb.height/2)*k};
+  applyView();
+}
+function applyView(){ world.setAttribute('transform',`translate(${view.x},${view.y}) scale(${view.k})`); }
+let drag=null;
+svg.addEventListener('mousedown',(e)=>{ drag={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y}; svg.classList.add('panning'); });
+window.addEventListener('mousemove',(e)=>{ if(!drag)return; view.x=drag.vx+e.clientX-drag.x; view.y=drag.vy+e.clientY-drag.y; applyView(); });
+window.addEventListener('mouseup',()=>{ drag=null; svg.classList.remove('panning'); });
+svg.addEventListener('wheel',(e)=>{
+  e.preventDefault();
+  const f = e.deltaY<0?1.12:0.89;
+  const r = svg.getBoundingClientRect();
+  const mx=e.clientX-r.left, my=e.clientY-r.top;
+  view.x = mx - (mx-view.x)*f; view.y = my - (my-view.y)*f; view.k*=f;
+  applyView();
+},{passive:false});
+function zoomCenter(f){
+  const W = svg.clientWidth/2, H = svg.clientHeight/2;
+  view.x = W - (W-view.x)*f; view.y = H - (H-view.y)*f; view.k*=f; applyView();
+}
+document.getElementById('z-in').onclick=()=>zoomCenter(1.25);
+document.getElementById('z-out').onclick=()=>zoomCenter(0.8);
+svg.addEventListener('click',()=>{ if(state.pinned){unpin();} });
+
+/* ───────── tooltip ───────── */
+const tip = document.getElementById('tip');
+function showTip(ev,html){
+  tip.innerHTML = html; tip.style.display='block';
+  const r = document.getElementById('stage').getBoundingClientRect();
+  let x = ev.clientX-r.left+14, y = ev.clientY-r.top+10;
+  if (x+tip.offsetWidth > r.width-8) x = ev.clientX-r.left-tip.offsetWidth-10;
+  tip.style.left=x+'px'; tip.style.top=y+'px';
+}
+function hideTip(){ tip.style.display='none'; }
+function esc(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+
+/* ───────── legend ───────── */
+const lg = document.getElementById('lgroups');
+const litems = {};
+for (const grp of D.groups){
+  const h = document.createElement('h3'); h.textContent = grp.name; lg.appendChild(h);
+  for (const sid of grp.items){
+    const s = D.structures.find(x=>x.id===sid); if(!s) continue;
+    const div = document.createElement('div');
+    div.className='litem'; div.tabIndex=0; div.dataset.id=sid;
+    div.innerHTML = `<span class="lcode">${esc(s.code)}</span><span class="lname">${esc(s.name)}</span><span class="lmetric">${esc(s.metric||'')}</span>`;
+    div.addEventListener('mouseenter',()=>{ setHot(sid,true); if(!state.pinned && !state.tracing) showStruct(sid); });
+    div.addEventListener('mouseleave',()=>{ setHot(sid,false); });
+    div.addEventListener('click',()=>pin(sid));
+    div.addEventListener('keydown',(ev)=>{ if(ev.key==='Enter'){pin(sid);} });
+    lg.appendChild(div);
+    litems[sid]=div;
+  }
+}
+
+/* ───────── header ───────── */
+document.getElementById('h-repo').innerHTML = D.meta.repo;
+{
+  const hs = document.getElementById('h-stats');
+  for (const st of D.meta.stats){
+    const div = document.createElement('div'); div.className='hstat';
+    div.innerHTML = `<div class="k">${esc(st.k)}</div><div class="v">${st.v}</div>`;
+    hs.appendChild(div);
+  }
+}
+
+/* ───────── panel ───────── */
+const pbody = document.getElementById('pbody');
+const tabWhat = document.getElementById('t-what'), tabHow = document.getElementById('t-how'), tabCode = document.getElementById('t-code');
+const state = {tab:'what', pinned:null, current:null, tracing:false, traceIdx:0, hot:null};
+tabWhat.onclick=()=>{state.tab='what';renderPanel();};
+tabHow.onclick=()=>{state.tab='how';renderPanel();};
+tabCode.onclick=()=>{state.tab='code';renderPanel();};
+
+function setHot(id,on){
+  structEls[id]?.g.classList.toggle('hot',on);
+  litems[id]?.classList.toggle('hot',on);
+}
+function pin(id){
+  if(state.pinned) litems[state.pinned]?.classList.remove('pinned');
+  state.pinned=id; litems[id]?.classList.add('pinned');
+  exitTrace(false);
+  showStruct(id);
+  litems[id]?.scrollIntoView({block:'nearest'});
+}
+function unpin(){
+  if(state.pinned) litems[state.pinned]?.classList.remove('pinned');
+  state.pinned=null; showOverview();
+}
+function showStruct(id){ state.current=id; renderPanel(); }
+function showOverview(){ state.current=null; renderPanel(); }
+
+function filesHtml(files){
+  return (files||[]).map(f=>{
+    if (typeof f === 'string') return `<span class="file">${esc(f)}</span>`;
+    return `<span class="file">${esc(f.p)}${f.n?` <b>— ${esc(f.n)}</b>`:''}</span>`;
+  }).join('');
+}
+function edgesOf(id){
+  return D.edges.filter(e=>e.a===id||e.b===id).map(e=>{
+    const out = e.a===id;
+    return `<span class="edgechip"><b>${out?'→ '+esc(e.to):'← '+esc(e.from)}</b> · ${esc(e.payload)}</span>`;
+  }).join('');
+}
+function snippetsHtml(s){
+  if (!s.snippets || !s.snippets.length) return `<p class="empty">No snippet extracted for this structure yet — see Files under How it's built.</p>`;
+  return s.snippets.map(sn=>`
+    <div class="snip">
+      <div class="loc"><b>${esc(sn.file)}</b><span>lines ${esc(sn.lines)}</span>${sn.repo?`<span class="repo">${esc(sn.repo)}</span>`:''}</div>
+      <pre>${esc(sn.code)}</pre>
+      <div class="why">${sn.why}</div>
+    </div>`).join('');
+}
+function structBody(s, tab){
+  if (tab==='code') return `<h4>Extracted from source</h4>${snippetsHtml(s)}`;
+  const body = tab==='what' ? s.what : s.how;
+  return body +
+    (tab==='how' && s.files ? `<h4>Files</h4>${filesHtml(s.files)}` : '') +
+    (tab==='what' && s.cond ? `<h4>Condition</h4>${s.cond.map(c=>`<div class="cond">${c}</div>`).join('')}` : '') +
+    `<h4>Connections</h4>${edgesOf(s.id) || '<p>No mapped edges.</p>'}`;
+}
+function renderPanel(){
+  tabWhat.classList.toggle('on',state.tab==='what');
+  tabHow.classList.toggle('on',state.tab==='how');
+  tabCode.classList.toggle('on',state.tab==='code');
+  if (state.tracing){ renderTrace(); return; }
+  if (state.current){
+    const s = D.structures.find(x=>x.id===state.current);
+    pbody.innerHTML =
+      `<div class="crumb">${esc(s.crumb||D.meta.crumb)}</div>
+       <h1>${esc(s.name)}</h1>
+       <div class="sub">${esc(s.sub||'')}</div>` + structBody(s, state.tab);
+  } else {
+    if (state.tab==='code'){
+      const withSnips = D.structures.filter(x=>x.snippets&&x.snippets.length);
+      pbody.innerHTML = `<div class="crumb">${esc(D.meta.crumb)}</div><h1>Inspectable code</h1><div class="sub">${withSnips.length} structures carry extracted snippets — hover or click one</div>` +
+        withSnips.map(x=>`<span class="edgechip" style="cursor:pointer" onclick="window.__pin('${x.id}')"><b>${esc(x.code)}</b> ${esc(x.name)} · ${x.snippets.length} snippet${x.snippets.length>1?'s':''}</span>`).join('');
+    } else {
+      const launcher = `<h4>Trace a flow</h4><p>Four end-to-end paths through the system, told one step at a time. Pick by what you want to understand:</p><div class="flowlist">${D.traces.map(t=>`<div class="flowcard" onclick="window.__startTrace('${t.id}')"><div class="fc-head"><b>▶ ${esc(t.name)}</b><small>${t.steps.length} steps</small></div><div class="fc-actor">${esc(t.actor||'')}</div><div class="fc-desc">${esc(t.desc||'')}</div></div>`).join('')}</div>`;
+      pbody.innerHTML = (state.tab==='what' ? D.overview.what : D.overview.how) + launcher;
+    }
+  }
+  pbody.scrollTop=0;
+}
+window.__pin = (id)=>pin(id);
+
+/* ───────── trace mode ───────── */
+const bTrace = document.getElementById('b-trace');
+const bFlow = document.getElementById('b-flow');
+const bReset = document.getElementById('b-reset');
+const tracebar = document.getElementById('tracebar');
+const tbFlows = document.getElementById('tb-flows'), tbDots = document.getElementById('tb-dots');
+const tbBack = document.getElementById('tb-back'), tbNext = document.getElementById('tb-next');
+let activeTrace = D.traces[0];
+bTrace.onclick=()=>{ if(state.tracing){ exitTrace(false); } else { startTrace(activeTrace.id); } };
+bFlow.onclick=()=>{ flowing=!flowing; bFlow.textContent = flowing?'⏸ Pause the flow':'▶ Resume the flow'; bFlow.classList.toggle('active',!flowing);
+  if(!flowing) for(const mv of movers) mv.m.style.display='none'; };
+bReset.onclick=()=>{ exitTrace(false); unpin(); fitView(); };
+tbBack.onclick=()=>gotoStep(state.traceIdx-1);
+tbNext.onclick=()=>gotoStep(state.traceIdx+1);
+window.addEventListener('keydown',(e)=>{
+  if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if(e.key==='Escape'){ exitTrace(false); unpin(); }
+  if(!state.tracing) return;
+  if(e.key==='ArrowRight'){ e.preventDefault(); gotoStep(state.traceIdx+1); }
+  if(e.key==='ArrowLeft'){ e.preventDefault(); gotoStep(state.traceIdx-1); }
+  if(e.key==='Home'){ gotoStep(0); } if(e.key==='End'){ gotoStep(activeTrace.steps.length-1); }
+});
+
+function startTrace(id){
+  activeTrace = D.traces.find(t=>t.id===id)||D.traces[0];
+  if(state.pinned){ litems[state.pinned]?.classList.remove('pinned'); state.pinned=null; }
+  state.tracing=true; state.traceIdx=0;
+  bTrace.classList.add('active'); bTrace.textContent='Exit trace';
+  world.classList.add('dim'); tracebar.hidden=false;
+  renderTraceBar(); applyTraceStep();
+}
+function gotoStep(i){
+  if(!state.tracing) return;
+  const n = activeTrace.steps.length;
+  if (i<0) i=0; if (i>n-1) i=n-1;
+  state.traceIdx=i; applyTraceStep();
+}
+function nextTraceStep(){ gotoStep(state.traceIdx+1); }
+function exitTrace(done){
+  state.tracing=false;
+  bTrace.classList.remove('active'); bTrace.textContent='Trace a flow';
+  world.classList.remove('dim'); tracebar.hidden=true;
+  for (const id in structEls) structEls[id].g.classList.remove('lit');
+  for (const id in edgeEls) edgeEls[id].g.classList.remove('lit');
+  for(const mv of movers) mv.m.style.display = flowing?'':'none';
+  renderPanel();
+}
+function renderTraceBar(){
+  tbFlows.innerHTML = D.traces.map(t=>`<button class="tb-flow${t===activeTrace?' on':''}" data-id="${t.id}">${esc(t.name)}</button>`).join('');
+  tbFlows.querySelectorAll('.tb-flow').forEach(b=>b.onclick=()=>startTrace(b.dataset.id));
+  const n = activeTrace.steps.length;
+  tbDots.innerHTML = activeTrace.steps.map((s,i)=>`<button class="tb-dot" data-i="${i}" role="tab" title="${i+1}. ${esc(s.title)}"><span>${esc(s.title)}</span></button>`).join('');
+  tbDots.querySelectorAll('.tb-dot').forEach(b=>b.onclick=()=>gotoStep(+b.dataset.i));
+}
+function applyTraceStep(){
+  const st = activeTrace.steps[state.traceIdx];
+  for (const id in structEls) structEls[id].g.classList.toggle('lit', (st.lights||[]).includes(id));
+  for (const id in edgeEls) edgeEls[id].g.classList.toggle('lit', (st.edges||[]).includes(id));
+  for(const mv of movers){ const on=(st.edges||[]).includes(mv.edge.id); mv.m.style.display = on?'':'none'; if(on) mv.t=0; }
+  const n = activeTrace.steps.length;
+  tbDots.querySelectorAll('.tb-dot').forEach((b,i)=>{ b.classList.toggle('on',i===state.traceIdx); b.classList.toggle('done',i<state.traceIdx); b.setAttribute('aria-selected', i===state.traceIdx); });
+  tbBack.disabled = state.traceIdx===0;
+  tbNext.textContent = state.traceIdx===n-1 ? 'Finish ✓' : 'Next →';
+  renderTrace();
+}
+function renderTrace(){
+  const st = activeTrace.steps[state.traceIdx];
+  const n = activeTrace.steps.length, last = state.traceIdx===n-1;
+  const lit = (st.lights||[]).map(id=>D.structures.find(x=>x.id===id)).filter(Boolean);
+  let body;
+  if (state.tab==='what'){
+    body = st.body;
+  } else if (state.tab==='how'){
+    body = lit.map(s=>`<h4>${esc(s.code)} · ${esc(s.name)}</h4>${s.how}${s.files?filesHtml(s.files):''}`).join('') || '<p class="empty">No structures lit on this step.</p>';
+  } else {
+    body = lit.map(s=>`<h4>${esc(s.code)} · ${esc(s.name)}</h4>${snippetsHtml(s)}`).join('') || '<p class="empty">No structures lit on this step.</p>';
+  }
+  const litChips = lit.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin:0 0 12px">${lit.map(s=>`<span class="edgechip" style="margin:0;cursor:pointer" onclick="window.__pin('${s.id}')"><b>${esc(s.code)}</b> ${esc(s.name)}</span>`).join('')}</div>` : '';
+  const finish = last ? `<h4>Where next</h4><div class="flowlist">${D.traces.filter(t=>t!==activeTrace).map(t=>`<div class="flowcard" onclick="window.__startTrace('${t.id}')"><div class="fc-head"><b>▶ ${esc(t.name)}</b><small>${t.steps.length} steps</small></div><div class="fc-desc">${esc(t.desc||'')}</div></div>`).join('')}</div>` : '';
+  const intro = state.traceIdx===0 && state.tab==='what' ? `<div class="flowintro"><div class="fc-actor">${esc(activeTrace.actor||'')}</div>${esc(activeTrace.desc||'')}</div>` : '';
+  pbody.innerHTML =
+    `<div class="crumb">${esc(activeTrace.crumb)} · STEP ${state.traceIdx+1} / ${n}</div>
+     <h1>${esc(st.title)}</h1>
+     <div class="sub">${esc(st.sub||'')}</div>
+     ${intro}${litChips}${body}${finish}`;
+  pbody.scrollTop=0;
+}
+window.__next = nextTraceStep;
+window.__startTrace = startTrace;
+window.__exitTrace = ()=>exitTrace(false);
+// trace markers animate along lit edges
+setInterval(()=>{
+  if(!state.tracing) return;
+  const st = activeTrace.steps[state.traceIdx];
+  for(const mv of movers){
+    if(!(st.edges||[]).includes(mv.edge.id)) continue;
+    mv.t += 0.012; if(mv.t>1)mv.t=0;
+    const p = mv.path.getPointAtLength(mv.t*mv.len);
+    mv.m.setAttribute('transform',`translate(${p.x},${p.y})`);
+  }
+},16);
+
+/* ───────── boot ───────── */
+showOverview();
+fitView();
+window.addEventListener('resize',fitView);
+})();
+</script>
