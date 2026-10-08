@@ -1,0 +1,45 @@
+# Conductor roster.
+# Global:  ~/.config/conductor/roster.toml
+# Project: <store>/roster.toml overrides any key below for that project only.
+#
+# The owner chooses every agent, model and effort. The conductor never picks one.
+
+[defaults]
+max_lanes  = 3                 # lanes running at once
+permission = "auto"            # auto | manual | any claude --permission-mode value
+isolation  = "nodal"           # nodal | worktree. nodal falls back to worktree without nodal.toml
+store      = "docs/conductor"  # relative to the project root, or an absolute private path
+
+# The agent every lane runs unless a setup is picked for it.
+# Empty model or effort adds no flag, so the agent uses its own defaults
+# (for claude: model and effortLevel in ~/.claude/settings.json).
+[defaults.agent]
+kind   = "claude"
+model  = ""
+effort = ""
+when   = "the standard engineer for most build work"   # what Jev reads when routing
+
+# Who picks a setup for each brief.
+#   kind = "none": every lane runs defaults.agent unless the owner names a setup.
+#   kind = "jev":  Jev picks among the setups below that have a `when` line.
+# floor and margin: leave empty for Jev's own defaults.
+[router]
+kind   = "jev"
+mode   = "live"                # live | shadow (shadow logs Jev's pick, runs default)
+floor  = ""
+margin = ""
+
+# Read-only helper subagents that summarise a finished lane's output for the conductor.
+# They never write code or decide. Remove this table to have the conductor read reports itself.
+[helpers.reader]
+model = ""                   # empty = the same model as the conductor
+
+# Setups, written by the owner. `when` says in plain words what work the setup is for;
+# Jev routes on it. Any herdr agent kind works: claude, codex, pi, gemini, grok, and the rest.
+#
+# [setups.example]
+# kind   = "claude"
+# model  = ""
+# effort = ""
+# args   = []
+# when   = "describe the work this setup should take"
