@@ -12,8 +12,9 @@ Your address is `$HC_TERMINAL_ID` (for example `t6`). It is not a pane ID.
 
 ## Start of session
 
-1. Label yourself as the conductor: `hc label "$HC_TERMINAL_ID" role=conductor`. The app's board shows you above the lanes.
-2. Read your space: `hc get "$HC_TERMINAL_ID" --json`, field `labels["herdr.space"]`. Every lane opens as a tab in this space, never a new space, so the owner sees lanes next to the conductor.
+1. Check the address is yours: `hc get "$HC_TERMINAL_ID" --json`. Labels with `role=lane` or any `lane=` key, or `CLAUDE_CODE_CHILD_SESSION` set, mean the address was inherited from a lane. Then stop here: label nothing, raise it as a gate, and use manual mode until the owner starts the conductor in its own tab.
+2. Label yourself as the conductor: `hc label "$HC_TERMINAL_ID" role=conductor`. The app's board shows you above the lanes.
+3. Read your space: `hc get "$HC_TERMINAL_ID" --json`, field `labels["herdr.space"]`. Every lane opens as a tab in this space, never a new space, so the owner sees lanes next to the conductor.
 
 ## Start a lane
 

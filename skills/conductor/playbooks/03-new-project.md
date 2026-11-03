@@ -2,7 +2,7 @@
 
 No store and nothing to adopt. Set the project up, then run Discovery.
 
-1. Confirm the project root: `git rev-parse --show-toplevel`. Not a git repository: ask the owner before running `git init`.
+1. Confirm the project root: `git rev-parse --show-toplevel`. Not a git repository: ask the owner before running `git init`. No commits yet: in the step-6 round, ask for the default branch name (recommend `main`, set with `git symbolic-ref HEAD refs/heads/<name>`) and for an empty first commit (`git commit --allow-empty -m "Initial commit"`); the store commit and every worktree need it.
 2. Check the repository's visibility with `gh repo view --json visibility`. No remote counts as private for now; note it, and recheck when a remote appears.
 3. Choose the store path per SKILL.md (Store): `<project>/docs/conductor/` when private, a private path when public.
 4. Detect the host per SKILL.md (Host).
