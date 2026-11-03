@@ -23,7 +23,8 @@ The roster holds the owner's choices for how lanes run. Model, effort and agent 
 
 ## Owner defaults in the template
 
-- The `plan` role runs Fable for the lane and Opus for every subagent. The owner may change both; the rule that `subagent_model` is never Fable stays.
+- Owner ruling: "fable should only be used for high level spec and thats it". The `plan` role runs a Fable lane with Opus subagents. Every other role, and every subagent, runs Opus. No role other than `plan` may name Fable as its lane model, and no `subagent_model` may be Fable.
+- Effort is left empty in the template for every role but `plan`: the owner fills it, and an empty effort blocks dispatch.
 
 ## Rules
 

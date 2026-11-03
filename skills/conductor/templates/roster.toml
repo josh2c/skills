@@ -3,7 +3,8 @@
 # Project: <store>/roster.toml               (overrides any key below for that project only)
 #
 # The owner chooses every agent, model and effort. The conductor never picks one.
-# A role with an empty model blocks dispatch for that role until the owner fills it.
+# A role with an empty model or effort blocks dispatch for that role until the owner fills it.
+# Owner defaults: Fable only for the plan role (high-level spec); every other role, and every subagent, runs Opus.
 
 host = ""   # herdr-app | herdr-cli | terminal | grok-bot | other. Set once at setup, confirmed by the owner.
 
@@ -21,7 +22,7 @@ isolation        = "worktree"  # worktree | nodal. nodal falls back to worktree 
 #   subagent_model  the model for every subagent the lane starts. Required. Never "fable".
 #   args            extra launch arguments, appended last
 #   when            plain words for what the setup is for (read only by the Jev router)
-[roles.plan]       # discovery, plan and design bakeoff lanes (owner default: Fable lane, Opus subagents)
+[roles.plan]       # high-level spec only: discovery, plan and design bakeoff lanes (Fable lane, Opus subagents)
 kind = "claude"
 model = "fable"
 effort = "default"
@@ -30,34 +31,34 @@ args = []
 
 [roles.build]      # build, fix and rebase lanes
 kind = "claude"
-model = ""
+model = "opus"
 effort = ""
-subagent_model = ""
+subagent_model = "opus"
 args = []
 
 [roles.review]     # independent review of a lane's diff
 kind = "claude"
-model = ""
+model = "opus"
 effort = ""
-subagent_model = ""
+subagent_model = "opus"
 args = []
 
 [roles.simplify]   # simplification review after CI is green
 kind = "claude"
-model = ""
+model = "opus"
 effort = ""
-subagent_model = ""
+subagent_model = "opus"
 args = []
 
 [roles.research]   # read-only fact-finding lanes
 kind = "claude"
-model = ""
+model = "opus"
 effort = ""
-subagent_model = ""
+subagent_model = "opus"
 args = []
 
 [roles.reader]     # read-only helper subagent that summarises a finished lane for the conductor
-model = ""
+model = "opus"
 
 # Who may override a role's setup per brief.
 #   kind = "none": every lane runs its role's setup unless the owner names a setup.

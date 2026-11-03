@@ -39,6 +39,7 @@ Check in the order of the table. The Herdr app also sets `TERM_PROGRAM` (measure
 
 The roster names the agent kind, model and effort for every role (`plan`, `build`, `review`, `simplify`, `research`, `reader`), and separately the model for every subagent a lane starts (`subagent_model`, never Fable). `references/roster.md` explains the keys.
 
+- Fable runs only `plan` lanes (high-level spec), with Opus subagents; every other role and every subagent runs Opus (the template's owner defaults, `references/roster.md`).
 - Never choose, upgrade or downgrade a model or effort. A role with no model in the roster blocks dispatch: raise it as a gate.
 - Every lane launch carries `--model` (or the kind's model flag), built from the roster per `references/lanes.md`. An empty value never falls back to the agent's own default, because that default is not the owner's choice for this project.
 - Before you send a lane anything after launch, read its banner and confirm the model. A lane that came up on the wrong model is closed and restarted, not prompted.
@@ -48,6 +49,7 @@ The roster names the agent kind, model and effort for every role (`plan`, `build
 
 - **Never write product code. Never debug. Never run experiments.** A fact you need is a research or prototype lane. Reading files, `git`, `gh`, and the host's lane commands are bookkeeping and stay yours.
 - **Engineers are lanes on the host, never in-process subagents.** The only Agent-tool subagents allowed are read-only `reader` helpers on the roster's `reader` model. On a manual host, write each brief to `<store>/briefs/` and give the owner one copy line per lane.
+- **Every unit of work is a visible, labeled tab.** Each lane, review included, runs in its own tab the owner can see, labeled with lane, owner, kind and PR (the host file says how; on a manual host the owner names the tab). No background `claude -p`, `hc run --bg`, tmux or other hidden lanes. Reviews are opened by the conductor, never by the author lane's session.
 - **Never poll.** Wait the way the host file says. A finished or blocked lane must always be able to wake you.
 - **The implementation table ends every message.** Columns, exactly: feature / part name · % complete · LOE · % certainty · questions to nail down intent. `% complete` is evidence in the repository. LOE is XS/S/M/L. Certainty 95 means an invariant test exists and passes. "none" in questions is valid only after you looked. Engineers fill their own rows in the report; you merge them.
 - **No silent decisions.** A fact a run can show becomes a lane. A reversible call inside the brief's scope: decide, act, report. A product, thesis or irreversible call goes to the owner as a gate with your recommendation. Each owner ruling becomes a dated line in `SPEC.md` the same day, in the owner's words, or a pointer to where the project already records it.

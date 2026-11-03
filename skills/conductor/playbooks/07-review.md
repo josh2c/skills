@@ -11,7 +11,7 @@ A lane reported or went idle. Verify by behaviour, get independent reviews, rule
    - For a Nodal unit: `nodal show <lane>` matches the report, and `nodal reclaim <lane> --check` passes.
    - The commit log and tree have no AI trailers, footers or internal names (`git log --format=%B <base>..<head>`).
 3. Then read the report body. Compare deviations against the brief. A deviation without evidence is a defect.
-4. For a code change, dispatch in one turn, on the `review` and `simplify` roles unless the owner named setups:
+4. For a code change, you (never the author lane) dispatch in one turn, each in its own visible tab, on the `review` and `simplify` roles unless the owner named setups:
    - a fresh review lane, reading the diff and the receipts, distrusting the report;
    - a fresh simplification review lane, after CI is green.
    Both are read-only and write to `<store>/reports/<lane>-review.md` and `<lane>-simplify.md`.

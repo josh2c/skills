@@ -10,13 +10,14 @@ Every lane reads this after its brief. The brief wins where they differ. `<store
 6. Write only paths SCOPE allows. Fixtures and scratch go under `mktemp -d`; remove them by path, never by glob.
 7. Run each VERIFY line literally from the home, as CI does (`bash -o pipefail -c '<line>'`), in the foreground. No mutation loop, fuzzer or self-replicating test unless the brief names one and its bound.
 8. Commit with plain messages: no AI attribution trailers, footers or watermarks, no internal names.
-9. Push your branch (a unit: `nodal done <lane>`). Open no PR unless the brief says so. Leave no process running in the home.
-10. Stop and report, with what is done and which condition fired, when:
+9. Do not open review lanes or start background agent sessions (`claude -p`, tmux) for your own work. The conductor opens every review.
+10. Push your branch (a unit: `nodal done <lane>`). Open no PR unless the brief says so. Leave no process running in the home.
+11. Stop and report, with what is done and which condition fired, when:
     - the home is dirty or at the wrong head;
     - a brief premise is contradicted by the code or a report;
     - an assumed dependency is missing;
     - a scope leak cannot be avoided;
     - a cap forces a required part out;
     - the TIMEBOX expired (partial results).
-11. Write the report to REPORT's path: the report header REPORT names, filled in, then task, branch, head SHA, status, cause (for fixes), changed files, every gate with its command and result, measurements, deviations with their reasons, follow-ups, handed-off HANDS steps, and your rows of the implementation table.
-12. Run NOTIFY, then stop.
+12. Write the report to REPORT's path: the report header REPORT names, filled in, then task, branch, head SHA, status, cause (for fixes), changed files, every gate with its command and result, measurements, deviations with their reasons, follow-ups, handed-off HANDS steps, and your rows of the implementation table.
+13. Run NOTIFY, then stop.

@@ -9,7 +9,7 @@
     {
       "name": "josh-skills",
       "source": "./",
-      "description": "system-atlas: an isometric, file-cited, regenerable system map for any repo.",
+      "description": "system-atlas: an isometric, file-cited, regenerable system map for any repo. conductor: plan, dispatch and verify engineer agents for any project.",
       "category": "engineering",
       "keywords": [
         "architecture",

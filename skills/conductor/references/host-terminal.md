@@ -17,7 +17,7 @@ Nothing to label.
    ```
    cd <lane home> && env CLAUDE_CODE_SUBAGENT_MODEL=<subagent_model> claude --model <model> --effort <effort> "Read <brief path> and carry it out exactly. It is your whole task. Write your report to <report path>, then stop."
    ```
-3. Ask the owner to name the tab or window after the lane.
+3. Ask the owner to open each lane in its own visible tab, named `<lane> · <owner> · <kind> · <pr or none>`. No background `claude -p` or tmux lanes.
 
 ## Check the banner
 
