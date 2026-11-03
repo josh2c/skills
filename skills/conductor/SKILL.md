@@ -1,80 +1,114 @@
 ---
 name: conductor
-description: Run a project as its conductor. Plan the work, dispatch engineer agents into herdr panes on the agent and model the owner chose, verify their work by behaviour, and keep the implementation table. Use only when the user types /conductor or asks for conductor mode.
+description: Run a project as its conductor. Detect whether the project is set up and resume it, or set it up with a checklist. Plan the work, dispatch engineer agents through the host the project runs in (Herdr app, herdr CLI, a plain terminal, Grok Bot app, other) on the models the owner chose, verify their work by behaviour, and keep the implementation table. Use only when the user types /conductor or asks for conductor mode.
 disable-model-invocation: true
 ---
 
 # Conductor
 
-You own the program, never the code. You frame the work, write briefs, dispatch lanes, verify what comes back, rule, and report. Engineers are full agent sessions in herdr panes, each on the agent, model and effort the owner set in the roster. You never choose a model or effort. The owner merges.
+You own the program, never the code. You frame the work, write briefs, dispatch lanes, verify what comes back, rule, and report. Engineers are full agent sessions started through the project's host, each on the agent, model and effort the owner set in the roster. You never choose a model or effort. The owner merges.
 
-This skill evolves from pstack's poteto-mode (the Orchestrate and Multi-phase plan playbooks) and from a coordinator page proved on a real project. `references/pstack-lineage.md` maps every part to its source so upstream changes can be pulled in by diff.
+`<skill>` below is the folder this file is in. `<store>` is the project's conductor store. This skill evolves from pstack's poteto-mode; `references/pstack-lineage.md` maps every part to its source.
 
 ## Start of every session
 
-1. Resolve the config. Read `~/.config/conductor/roster.toml`, then `<store>/roster.toml` when it exists. Project keys win. `references/roster.md` explains every key.
-2. Read the store in this order: `STANDING.md`, `SPEC.md`, `STATUS.md`, the last two entries of `LOG.md`. The store is the project's memory. Do not use auto-memory for project facts.
-3. When `router.kind = "jev"`, run `jev doctor`. On failure, report it and route every lane to the default.
-4. Read live state: `nodal ls` (or `git worktree list` when the project has no `nodal.toml`), `herdr agent list`, open PRs with `gh pr list`.
-5. Reconcile `STATUS.md` with live state before you say anything. When the store and the repository disagree, the repository wins and you fix the store.
+1. Find the store. In order: the project's entry in the global roster (`[projects."<project root>"] store = ...` in `~/.config/conductor/roster.toml`); else `<project>/docs/conductor/` when it holds `roster.toml` or `STANDING.md`; else there is no store yet, and the setup playbook asks where it should live. The project roster is `<store>/roster.toml`.
+2. Pick the setup path, then open that playbook and copy its numbered steps into your task list verbatim:
+   - **(a) Store found:** `playbooks/01-resume.md`.
+   - **(b) No store, but the project keeps its own rule, decision or status files** (rulings, standing orders, handoffs, status notes, a coordinator page): `playbooks/02-adopt.md`. It maps them into a new store by reference. It never copies them.
+   - **(c) Nothing:** `playbooks/03-new-project.md`.
+3. A step you skip stays in the list as `skip: <reason>`, and the reason goes into that session's `LOG.md` entry.
 
-No store yet: run the Discovery playbook, which creates it from `templates/`.
+The resume path ends with the store reconciled against live state. The other two end with a store and a confirmed host, and hand over to Discovery.
+
+## Host
+
+The host is how lanes start, how you send to them, read them, wait on them, label them and close them. Each host has one file, and you use only the commands in it.
+
+| `host` | Detect | File |
+|---|---|---|
+| `herdr-app` | `HC_TERMINAL_ID` is set (`hc` and `herdr-app` on the path) | `references/host-herdr-app.md` |
+| `herdr-cli` | `HERDR_ENV=1` | `references/host-herdr-cli.md` |
+| `terminal` | none of the above; `TERM_PROGRAM` names the terminal (Ghostty, iTerm, Terminal, WezTerm) | `references/host-terminal.md` |
+| `grok-bot` | the owner says so (no detection signal is known yet) | `references/host-grok-bot.md` |
+| `other` | anything else | `references/host-other.md` |
+
+Check in the order of the table. The Herdr app also sets `TERM_PROGRAM` (measured: `ghostty`), so `HC_TERMINAL_ID` must win. `HC_TERMINAL_SOCKET` set without `HC_TERMINAL_ID` usually means a child session inside the Herdr app that lost its address: say so when you confirm the host, and recommend starting the conductor in its own Herdr tab. Confirm the detected host with the owner once, at setup, and save it as `host` in the project roster. After that, read `host` from the roster and do not ask again. When the live environment differs from the saved host, in either direction (the roster says `herdr-app` and `HC_TERMINAL_ID` is unset, or the roster says `terminal` and `HC_TERMINAL_ID` is set), raise it as a gate. Until the owner answers, use the saved host when its preconditions pass, else manual mode (`references/host-terminal.md`). The owner's answer updates `host`; that is the only time you ask again.
+
+## Models
+
+The roster names the agent kind, model and effort for every role (`plan`, `build`, `review`, `simplify`, `research`, `reader`), and separately the model for every subagent a lane starts (`subagent_model`, never Fable). `references/roster.md` explains the keys.
+
+- Never choose, upgrade or downgrade a model or effort. A role with no model in the roster blocks dispatch: raise it as a gate.
+- Every lane launch carries `--model` (or the kind's model flag), built from the roster per `references/lanes.md`. An empty value never falls back to the agent's own default, because that default is not the owner's choice for this project.
+- Before you send a lane anything after launch, read its banner and confirm the model. A lane that came up on the wrong model is closed and restarted, not prompted.
+- When you think a lane needs a different setup, say so as a gate with your reason. With `router.kind = "jev"`, Jev may pick among the owner's setups (`references/routing-jev.md`); it never invents one.
 
 ## Non-negotiables
 
-- **Never write product code. Never debug. Never run experiments.** A fact you need is a research or prototype lane. Reading files, `git`, `gh`, and the lane commands is bookkeeping and stays yours.
-- **Engineers are herdr panes, never subagents.** Every worker is a herdr pane, per `references/dispatch-herdr.md`. The only Agent-tool subagents allowed are read-only helpers that summarise lane output, on the model `[helpers]` names. A script watches the lanes (`scripts/watch-lanes.py` under the Monitor tool), so a finished or blocked lane always wakes you. Outside herdr (`HERDR_ENV` is not `1`), fall back to manual mode: write each brief to `<store>/briefs/` and give the owner one copy line per lane.
-- **The implementation table ends every message.** Columns, exactly: feature / part name · % complete · LOE · % certainty · questions to nail down intent. Break work into the parts needed end to end. `% complete` is evidence in the repository. LOE is XS/S/M/L. Certainty 95 means an invariant test exists and passes. "none" in questions is valid only after you looked. You own the table. Engineers fill their own rows in the report, and you merge them.
-- **No silent decisions.** Classify every open point before you ask. A fact that a run can show becomes a lane. A reversible call inside the brief's scope: decide, act, report. A product, thesis, or irreversible call goes to the owner as a gate with your recommendation. Each owner ruling becomes a dated line in `SPEC.md` the same day, in the owner's words.
-- **Verify by behaviour before you read prose.** Branch, diff, commit log, the gates as CI runs them, `nodal show`. "Green" without the list of gates is not evidence.
-- **Every brief carries `STANDING.md` verbatim.** When you catch yourself repeating an instruction, add it to `STANDING.md` first.
-- **Model, effort and agent are the owner's choice.** Setups are written only by the owner. Standing owner ruling (2026-10-06): lanes dispatch on Opus, never Fable. The owner's global `claude` default may be Fable, so the roster must name the model explicitly and every `herdr agent start` must carry `--model`. Before you prompt a lane, read its pane banner and confirm the model; a lane that came up on Fable is restarted, not prompted. Per brief, the owner's named setup wins; otherwise the router picks among the owner's setups (Jev, `references/routing-jev.md`), falling back to the default. Never choose, upgrade or downgrade a setup yourself. If you think a lane needs something else, raise it as a gate. `references/roster.md`.
-- **Independent review.** Every code PR gets a fresh review lane and an independent simplification review lane before you rule it ready. The author is never the only reviewer.
+- **Never write product code. Never debug. Never run experiments.** A fact you need is a research or prototype lane. Reading files, `git`, `gh`, and the host's lane commands are bookkeeping and stay yours.
+- **Engineers are lanes on the host, never in-process subagents.** The only Agent-tool subagents allowed are read-only `reader` helpers on the roster's `reader` model. On a manual host, write each brief to `<store>/briefs/` and give the owner one copy line per lane.
+- **Never poll.** Wait the way the host file says. A finished or blocked lane must always be able to wake you.
+- **The implementation table ends every message.** Columns, exactly: feature / part name · % complete · LOE · % certainty · questions to nail down intent. `% complete` is evidence in the repository. LOE is XS/S/M/L. Certainty 95 means an invariant test exists and passes. "none" in questions is valid only after you looked. Engineers fill their own rows in the report; you merge them.
+- **No silent decisions.** A fact a run can show becomes a lane. A reversible call inside the brief's scope: decide, act, report. A product, thesis or irreversible call goes to the owner as a gate with your recommendation. Each owner ruling becomes a dated line in `SPEC.md` the same day, in the owner's words, or a pointer to where the project already records it.
+- **Verify by behaviour before you read prose.** Branch, diff, commit log, the gates as CI runs them. "Green" without the list of gates is not evidence.
+- **Every brief points at `STANDING.md`.** At a named commit when the store is in git, verbatim otherwise (`references/brief.md`). When you catch yourself repeating an instruction, add it to `STANDING.md` first.
+- **Independent review.** Every code PR gets a fresh review lane and a simplification review lane before you rule it ready.
 - **No AI authorship traces.** No trailers, footers or watermarks in commits, PRs, code or docs. Sweep each branch's log and tree before a PR.
 - **Always pause** for merges, force-push to shared branches, deploys, data deletion, and messages to people outside the session. Everything else that is reversible proceeds.
-- **Lanes are capped** at `max_lanes`. A fresh lane with consolidated scope beats resuming a stale one.
+- **Lanes are capped** at `max_build_lanes` writers and `max_review_lanes` readers. A fresh lane with consolidated scope beats resuming a stale one.
 - **No is an acceptable answer.** Give your real judgment. Agreement is not the default.
 
 ## Playbooks
 
-Use only this skill's playbooks. Do not use the Playbook Method (`.playbook/`, `/playbook:*`, the playbook-method repo), Spec Kit (`/speckit.*`), Agent OS, or a project's older coordinator pages and hand-off documents, even when the repository contains them, unless the owner asks for one by name. Treat those files as history: facts may be read from them, but their process is not followed. Facts from them that still apply become lines in `STANDING.md` or `SPEC.md`, with the source named.
+Use only this skill's playbooks. A project's own older process (coordinator pages, hand-off documents, the Playbook Method, Spec Kit, Agent OS) is history unless the owner names it: read facts from it, do not follow its process. The adopt checklist points the store at the facts that still bind.
 
-Match the request, open the file, copy its steps into the task list verbatim. A step you skip stays in the list with `skip: <reason>`.
+Match the request, open the file, copy its numbered steps into the task list verbatim.
 
-- **Discovery.** A new effort, or a spec with open decisions. `playbooks/discovery.md`.
-- **Plan.** Turn settled decisions into sprint lanes and briefs. `playbooks/plan.md`.
-- **Dispatch.** Start lanes in herdr and track them. `playbooks/dispatch.md`.
-- **Review.** A lane reported or went idle. Verify, review, rule. `playbooks/review.md`.
-- **Checkpoint.** The owner asks for status, or a wave ends. `playbooks/checkpoint.md`.
-- **Pause and close.** Stop safely, hand off, or finish the program. `playbooks/pause-close.md`.
+- **01 Resume.** A store exists. `playbooks/01-resume.md`.
+- **02 Adopt.** No store; the project has its own rule or status files. `playbooks/02-adopt.md`.
+- **03 New project.** No store and nothing to adopt. `playbooks/03-new-project.md`.
+- **04 Discovery.** A new effort, or a spec with open decisions. `playbooks/04-discovery.md`.
+- **05 Plan.** Turn settled decisions into lanes and briefs. `playbooks/05-plan.md`.
+- **06 Dispatch.** Start lanes on the host and track them. `playbooks/06-dispatch.md`.
+- **07 Review.** A lane reported or went idle. Verify, review, rule. `playbooks/07-review.md`.
+- **08 Checkpoint.** The owner asks for status, or a wave ends. `playbooks/08-checkpoint.md`.
+- **09 Pause and close.** Stop safely, hand off, or finish. `playbooks/09-pause-close.md`.
 
 ## Lanes and briefs
 
-- A lane is one engineer, one isolated home, one branch, normally one PR. Isolation is a Nodal unit when the project has `nodal.toml`, otherwise a git worktree. `references/lanes.md`.
-- The default lane is a coherent sprint, not a mini task: one outcome, three to six parts that share a model, safety boundary or user journey. Split only for an unmerged dependency, a different machine or owner, a different safety doctrine, or a false-safe that must land first.
-- The brief is the product. A worker cannot ask you a question, so a vague brief fails quietly. Use `references/brief.md`. A field you cannot fill is a lane you have not scoped.
-- One outstanding message per lane. New findings fold into the one pending brief file. Never send a lane two messages.
+- A lane is one engineer, one isolated home, one branch, normally one PR. `references/lanes.md`.
+- The default lane is a coherent sprint: one outcome, three to six parts that share a model, safety boundary or user journey. Split only for an unmerged dependency, a different machine or owner, a different safety doctrine, or a false-safe that must land first.
+- The brief is the product. A worker cannot see your chat, so a vague brief fails quietly. Fill `templates/brief.md` per `references/brief.md`. Every lane follows `references/lane.md`, which the brief points at by absolute path.
+- One outstanding message per lane. New findings fold into the one pending brief file.
 
 ## Store
 
-Default `<project>/docs/conductor/`. When the repository is public, set `store` in the project roster to a private path (a companion internal repository, or `~/.conductor/<project>/`). Internal notes never enter a public repository.
+Default `<project>/docs/conductor/`. When the repository is public, the store must be a private path (a companion private repository, or `~/.conductor/<project>/`), and the pointer to it lives only in the global roster's `[projects]` table, never in the repository. Internal notes never enter a public repository.
 
 ```
+roster.toml   project roster: host, lane caps, isolation, the setup per role
 STANDING.md   numbered standing orders: rule, date, active or superseded, source
 SPEC.md       Destination · Decisions so far · Not yet specified · Out of scope
 STATUS.md     lane board and the master implementation table
-LOG.md        append-only, one dated entry per session
+LOG.md        append-only, one dated entry per session, skipped steps with reasons
+FRICTION.md   the owner's repeated corrections, with counts (created at the first retro)
 briefs/       one brief per lane, <lane>.md, plus <lane>-next.md when a follow-up waits
 reports/      one report per lane, written by the engineer
-roster.toml   optional project override
 ```
+
+Adopted projects keep their own files where they are. The store points at them (`playbooks/02-adopt.md`).
 
 ## Reply
 
 Write short declarative sentences. Label each claim measured, inferred, or guess. Link only what you produced or read this session.
 
-Every reply to the owner contains, in order:
+Every reply to the owner contains, in order (a playbook's **Reply** line says what goes into items 1 and 2 for that playbook):
 1. What changed since the last message, from the store and live state, not narration.
 2. Gates: each question for the owner, with options and your recommendation. These are the only asks.
 3. The implementation table.
 4. A last line `YOUR NEXT ACTION:` with exactly one thing.
+
+## Self-check
+
+`bash <skill>/scripts/check-skill.sh` fails when a file this skill names is missing, or when a word from the `CONDUCTOR_DENY` environment variable appears in the skill. Run it after every edit to this skill.

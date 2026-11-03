@@ -1,31 +1,58 @@
 # Lanes
 
-A lane is one engineer, one isolated home, one branch. Writers always get their own home. Read-only lanes (review, research) work in the home they read, or the project root, and change nothing.
+A lane is one engineer, one isolated home, one branch. Writers always get their own home. Read-only lanes (review, research, simplify) work in the home they read, or the project root, and change nothing.
 
-Pick the isolation from `isolation` in the roster. `nodal` falls back to `worktree` when the project has no `nodal.toml` or `nodal` is not on the path.
+## Homes
 
-## Nodal units (`isolation = "nodal"`)
+Pick the isolation from `defaults.isolation` in the roster. `nodal` falls back to `worktree` when the project has no `nodal.toml` or `nodal` is not on the path.
 
-A unit is a branch, a home cloned from the project, and the registry rows for both. `nodal ls` on the project is the lane board. `STATUS.md` mirrors it.
+### Git worktrees (`isolation = "worktree"`)
+
+1. `git worktree add ../<repo>-<lane> -b <lane branch> <base>` from the project root. The herdr CLI host has its own form (`host-herdr-cli.md`).
+2. Start the lane with that path as its folder, per the host file.
+3. The engineer pushes the branch and opens no PR unless the brief says to. You open PRs (Review playbook, Ready).
+4. After merge, `git worktree remove <path>`. Never pass `--force` without the owner.
+
+### Nodal units (`isolation = "nodal"`)
+
+A unit is a branch, a home cloned from the project, and the registry rows for both. `nodal ls` on the project is the lane board; `STATUS.md` mirrors it.
 
 1. From the project root: `nodal new "<objective>" --name <lane> --json`. Read the home path from the JSON. Add `--from <branch>` when the lane builds on unmerged work.
-2. Open the lane's tab with `--cwd <home>`.
-3. The brief tells the engineer to run every command through `nodal run -- <cmd>`, push, then `nodal done <lane>`. The unit then reads `review` in `nodal ls`.
-4. The engineer stops after `nodal done` and leaves no process running in the home. The report includes the verbatim `nodal show <lane>` and the output of `nodal reclaim <lane> --check` from the installed binary.
-5. Before you say "reclaim", run the same `--check` yourself. A process the engineer left behind is a report defect.
-6. After the owner merges, run `nodal reclaim <lane>`. When a lane is abandoned, leave a `nodal handoff "<what is here and why>" --unit <lane>` first.
+2. Start the lane with the home as its folder.
+3. The brief tells the engineer to run every command through `nodal run -- <cmd>`, push, then `nodal done <lane>`.
+4. The report includes the verbatim `nodal show <lane>` and the output of `nodal reclaim <lane> --check`. Run the same check yourself before you say "reclaim".
+5. After the owner merges, `nodal reclaim <lane>`. When a lane is abandoned, leave `nodal handoff "<what is here and why>" --unit <lane>` first.
 
-When the project is Nodal itself, gates must not touch the live registry. Use the gate form in that project's `STANDING.md`.
+## Launch args
 
-## Git worktrees (`isolation = "worktree"`)
+Build the launch command from the lane's setup (its role in the roster, or the setup the owner or Jev picked): `kind`, `model`, `effort`, `subagent_model`, `args`, plus `defaults.permission`. `model` and `subagent_model` are always present; a setup missing either is not dispatched. `effort = "default"` adds no effort flag. Extra `args` go last.
 
-1. `herdr worktree create --cwd <project root> --branch <lane branch> --base <base> --label <lane> --no-focus`. It makes the worktree, and also a herdr workspace of its own. Do not use that workspace. Every lane runs as a tab in the conductor's workspace (`$HERDR_WORKSPACE_ID`) so the owner sees all lanes next to the conductor: `herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd <worktree path> --label <lane> --no-focus`, then start the agent in that tab's root pane. Close the workspace the worktree command opened (`herdr workspace close <id>`); you created it, so closing it is allowed. (Owner, 2026-10-06: "you should have started the terminal within this workspace".)
-2. Without herdr worktrees: `git worktree add ../<repo>-<lane> -b <lane branch> <base>`, then a tab with that cwd.
-3. The engineer pushes the branch and opens no PR unless the brief says to. You open PRs with the /pull-request skill.
-4. After merge, remove the worktree with `herdr worktree remove --workspace <id>` or `git worktree remove`. Never pass `--force` without the owner.
+| kind | model | effort | subagent model | permission `auto` |
+|---|---|---|---|---|
+| `claude` | `--model <model>` | `--effort <effort>` | env `CLAUDE_CODE_SUBAGENT_MODEL=<subagent_model>` | `--permission-mode auto` |
+| `codex` | `-m <model>` | `-c model_reasoning_effort=<effort>` | brief only | `-s workspace-write -a on-request` |
+| `pi` | `--model <model>` | `--thinking <effort>` | brief only | none (pi has no approval prompts) |
+| `gemini` | `-m <model>` | none | brief only | `--approval-mode auto_edit` |
+| other kinds | flags in `args` | flags in `args` | brief only | flags in `args` |
+
+For `claude`, the subagent model is enforced by the environment variable, and the brief states it too. For every other kind, the brief's MODELS line is the only control, so say in the plan that it is not enforced. `permission = "manual"` adds no permission flag; any other value is passed to `claude --permission-mode`. Check a kind's flags with `<cli> --help` before its first use and record a correction in the roster, not here.
+
+A `claude` lane launch, as an argv:
+
+```
+["env", "CLAUDE_CODE_SUBAGENT_MODEL=<subagent_model>", "claude", "--model", "<model>", "--effort", "<effort>", "--permission-mode", "auto"]
+```
+
+## The task line
+
+Every lane gets the same one-line first message, so the brief stays the only source:
+
+```
+Read <abs brief path> and carry it out exactly. It is your whole task. Write your report to <abs report path>, then <the host's notify step>.
+```
 
 ## Naming
 
-- Lane IDs are short and ordered: `e0` (pilot), `e1`, `e2`, and so on. A follow-up on the same work is `e1b`.
-- herdr agent names are `<lane>-<purpose>`, for example `e1-build`, `e1-review`. They must match `[a-z][a-z0-9_-]{0,31}`.
+- Lane IDs are short and ordered: `e0` (pilot), `e1`, `e2`. A follow-up on the same work is `e1b`.
+- The lane's name on the host is `<lane_prefix><lane>-<purpose>`, for example `e1-build`, `e1-review`. Keep it within `[a-z][a-z0-9_-]{0,31}`.
 - Branches follow the project's convention from `STANDING.md`.

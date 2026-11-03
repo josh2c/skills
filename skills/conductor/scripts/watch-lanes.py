@@ -6,6 +6,7 @@ It uses no model and costs no tokens while it waits.
 
 Prints when an agent becomes idle, done, blocked or unknown, when an agent appears
 or disappears, when a report file appears or changes, and when herdr cannot be reached.
+With --reports-only it watches the report folder alone, for hosts without herdr.
 """
 import argparse
 import json
@@ -52,24 +53,30 @@ def main():
     p.add_argument("--workspace", help="only watch lanes in this herdr workspace")
     p.add_argument("--interval", type=float, default=2.0)
     p.add_argument("--duration", type=float, default=0, help="stop after N seconds (0 = run until killed)")
+    p.add_argument("--reports-only", action="store_true", help="watch the report folder only; no herdr")
     args = p.parse_args()
 
     seen, files, down = {}, reports(args.reports), False
     started = time.monotonic()
     first = True
     while True:
-        try:
-            now = agents(args.workspace)
-            for pane in (args.exclude_pane or "").split(","):
-                now.pop(pane.strip(), None)
-            if down:
-                emit("herdr reachable again")
-                down = False
-        except Exception as error:  # noqa: BLE001
-            if not down:
-                emit(f"herdr unreachable: {error}")
-                down = True
-            now = None
+        now = None
+        if args.reports_only:
+            if first:
+                emit(f"watching reports in {args.reports}")
+                first = False
+        else:
+            try:
+                now = agents(args.workspace)
+                for pane in (args.exclude_pane or "").split(","):
+                    now.pop(pane.strip(), None)
+                if down:
+                    emit("herdr reachable again")
+                    down = False
+            except Exception as error:  # noqa: BLE001
+                if not down:
+                    emit(f"herdr unreachable: {error}")
+                    down = True
 
         if now is not None:
             if first:
