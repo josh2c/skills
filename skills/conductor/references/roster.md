@@ -23,7 +23,7 @@ The roster holds the owner's choices for how lanes run. Model, effort and agent 
 
 ## Owner defaults in the template
 
-- Owner ruling: "fable should only be used for high level spec and thats it". The `plan` role runs a Fable lane with Opus subagents. Every other role, and every subagent, runs Opus. No role other than `plan` may name Fable as its lane model, and no `subagent_model` may be Fable.
+- The owner sets the lane model per role in the project roster and may differ by project. Default where the owner has said nothing: `plan` on Fable, everything else on Opus (owner, Oct 2026: "fable should only be used for high level spec and thats it"). Sumtrail, Nov 12 2026: build lanes on Fable, design and front-end lanes on Opus ("assign Fable for engineering work and Opus for design and frontend stuff"). No `subagent_model` may be Fable in any project.
 - Effort is left empty in the template for every role but `plan`: the owner fills it, and an empty effort blocks dispatch.
 
 ## Rules

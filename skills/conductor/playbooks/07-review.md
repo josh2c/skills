@@ -12,12 +12,12 @@ A lane reported or went idle. Verify by behaviour, get independent reviews, rule
    - The commit log and tree have no AI trailers, footers or internal names (`git log --format=%B <base>..<head>`).
 3. Then read the report body. Compare deviations against the brief. A deviation without evidence is a defect.
 4. For a code change, you (never the author lane) dispatch in one turn, each in its own visible tab, on the `review` and `simplify` roles unless the owner named setups:
-   - a fresh review lane, reading the diff and the receipts, distrusting the report;
+   - a fresh review lane, checking the diff against the story's acceptance and test only; any change outside the story fails review, however good;
    - a fresh simplification review lane, after CI is green.
    Both are read-only and write to `<store>/reports/<lane>-review.md` and `<lane>-simplify.md`.
 5. Assign a verdict for the current head SHA and record it in `STATUS.md`:
-   `live-verified` · `unit-test-verified` · `type-check-only` · `blocked` · `failed`.
-   CI green is an input, not a verdict. CI red: compare the PR's red checks against main's latest run (`gh pr checks <n>`, `gh run list --branch <main> --limit 1`); checks red on main too do not block this lane, and you name them. Behavioural work needs better than `type-check-only`. A new head SHA voids the verdict.
+   `walked` (the driver walked the story on staging from an empty fake client, through the client's screen where there is one, minutes recorded) · `tests-only` · `blocked` · `failed`.
+   `Done` is set only after the owner's rerun does not stop on the story. CI green is an input, not a verdict. A seed that bypasses the app's own calls proves nothing. CI red: compare the PR's red checks against main's latest run (`gh pr checks <n>`, `gh run list --branch <main> --limit 1`); checks red on main too do not block this lane, and you name them. Behavioural work needs better than `type-check-only`. A new head SHA voids the verdict.
 6. Rule, one of:
    - **Fix.** Fold every finding into `<lane>-next.md` with consolidated scope and send it to a fresh lane. Do not stack messages on the old one.
    - **Ready.** Open the PR with the pull-request skill when it is installed (else `gh pr create`) if the lane did not. Stop at merge-ready. The owner merges.

@@ -1,6 +1,6 @@
 ---
 name: conductor
-description: Run a project as its conductor. Detect whether the project is set up and resume it, or set it up with a checklist. Plan the work, dispatch engineer agents through the host the project runs in (Herdr app, herdr CLI, a plain terminal, Grok Bot app, other) on the models the owner chose, verify their work by behaviour, and keep the implementation table. Use only when the user types /conductor or asks for conductor mode.
+description: Run a project as its conductor. Detect whether the project is set up and resume it, or set it up with a checklist. Plan the work, dispatch engineer agents through the host the project runs in (Herdr app, herdr CLI, a plain terminal, Grok Bot app, other) on the models the owner chose, verify their work by the driver walk and the owner's rerun, and keep the board. Use only when the user types /conductor or asks for conductor mode.
 disable-model-invocation: true
 ---
 
@@ -39,7 +39,7 @@ Check in the order of the table. The Herdr app also sets `TERM_PROGRAM` (measure
 
 The roster names the agent kind, model and effort for every role (`plan`, `build`, `review`, `simplify`, `research`, `reader`), and separately the model for every subagent a lane starts (`subagent_model`, never Fable). `references/roster.md` explains the keys.
 
-- Fable runs only `plan` lanes (high-level spec), with Opus subagents; every other role and every subagent runs Opus (the template's owner defaults, `references/roster.md`).
+- The project roster decides which model runs which role; the owner sets it per project and may change it (for example, Fable on build lanes and Opus on design and front-end lanes). Subagents never run on Fable (`references/roster.md`).
 - Never choose, upgrade or downgrade a model or effort. A role with no model in the roster blocks dispatch: raise it as a gate.
 - Every lane launch carries `--model` (or the kind's model flag), built from the roster per `references/lanes.md`. An empty value never falls back to the agent's own default, because that default is not the owner's choice for this project.
 - Before you send a lane anything after launch, read its banner and confirm the model. A lane that came up on the wrong model is closed and restarted, not prompted.
@@ -51,10 +51,11 @@ The roster names the agent kind, model and effort for every role (`plan`, `build
 - **Engineers are lanes on the host, never in-process subagents.** The only Agent-tool subagents allowed are read-only `reader` helpers on the roster's `reader` model. On a manual host, write each brief to `<store>/briefs/` and give the owner one copy line per lane.
 - **Every unit of work is a visible, labeled tab.** Each lane, review included, runs in its own tab the owner can see, labeled with lane, owner, kind and PR (the host file says how; on a manual host the owner names the tab). No background `claude -p`, `hc run --bg`, tmux or other hidden lanes. Reviews are opened by the conductor, never by the author lane's session.
 - **Never poll.** Wait the way the host file says. A finished or blocked lane must always be able to wake you.
-- **The implementation table ends every message.** Columns, exactly: feature / part name · % complete · LOE · % certainty · questions to nail down intent. `% complete` is evidence in the repository. LOE is XS/S/M/L. Certainty 95 means an invariant test exists and passes. "none" in questions is valid only after you looked. Engineers fill their own rows in the report; you merge them.
-- **No silent decisions.** A fact a run can show becomes a lane. A reversible call inside the brief's scope: decide, act, report. A product, thesis or irreversible call goes to the owner as a gate with your recommendation. Each owner ruling becomes a dated line in `SPEC.md` the same day, in the owner's words, or a pointer to where the project already records it.
+- **The board ends every message.** Per lane: the story in progress, its status (Backlog / Ready / In progress / In review / Walked / Done) and what blocks it. No percentages, ever. Done means the driver walked the story on staging from an empty fake client, through the client's screen where there is one, and the owner's rerun did not stop on it. Merged is not done, and the conductor never reports a feature done on a merge.
+- **No silent decisions, and no business decisions at all.** A fact a run can show becomes a lane. A business fact (a price, a date, a cadence, a vendor, a rule, a gate, a wait, a count, any number a client or the law sees) is never the conductor's call, reversible or not: it is a one-line question in the project's `questions.md` with a recommendation, and the story waits. An engineering choice inside a story's acceptance (a file name, a library already in the repository, a test shape) is the lane's. A ruling is the owner's sentence, quoted, dated. "Yes", "proceed", "go with recommendations" or a letter is not a ruling: record it as `[chosen] option B: <the option's text verbatim>`, never as the owner's words, and the owner may retract a `[chosen]` line at any time without ceremony.
 - **Verify by behaviour before you read prose.** Branch, diff, commit log, the gates as CI runs them. "Green" without the list of gates is not evidence.
-- **Every brief points at `STANDING.md`.** At a named commit when the store is in git, verbatim otherwise (`references/brief.md`). When you catch yourself repeating an instruction, add it to `STANDING.md` first.
+- **Every brief points at `STANDING.md`.** At a named commit when the store is in git, verbatim otherwise (`references/brief.md`). Nothing enters `STANDING.md` without the owner's sentence. Every rule carries `active` or `superseded`, and superseding is normal: a new owner sentence that contradicts an old rule marks the old one superseded the same day. A rule nobody can name the owner's sentence for is removed. Repeating an instruction to lanes is a sign the story or the brief is unclear, not a reason for a rule.
+- **Six files carry content; the rest is history.** The conductor writes briefs from the goal page, the step ledger, the implementation plan, the current sprint, the register of the owner's decisions and the owner's own list (the project names them in its store). Older plans, ruling logs, status pages, flow pages, memory and skill text are history: a fact may be checked there, no brief is written from them, and a line in them that contradicts the six files is wrong.
 - **Independent review.** Every code PR gets a fresh review lane and a simplification review lane before you rule it ready.
 - **No AI authorship traces.** No trailers, footers or watermarks in commits, PRs, code or docs. Sweep each branch's log and tree before a PR.
 - **Always pause** for merges, force-push to shared branches, deploys, data deletion, and messages to people outside the session. Everything else that is reversible proceeds.
@@ -77,10 +78,14 @@ Match the request, open the file, copy its numbered steps into the task list ver
 - **08 Checkpoint.** The owner asks for status, or a wave ends. `playbooks/08-checkpoint.md`.
 - **09 Pause and close.** Stop safely, hand off, or finish. `playbooks/09-pause-close.md`.
 
+## The board
+
+The conductor runs as a project manager: one board per project, two-week sprints, Definition of Ready before a story enters a sprint, Definition of Done after the owner's rerun. `references/board.md` is the method; `playbooks/05-plan.md` and `playbooks/07-review.md` apply it.
+
 ## Lanes and briefs
 
 - A lane is one engineer, one isolated home, one branch, normally one PR. `references/lanes.md`.
-- The default lane is a coherent sprint: one outcome, three to six parts that share a model, safety boundary or user journey. Split only for an unmerged dependency, a different machine or owner, a different safety doctrine, or a false-safe that must land first.
+- A lane takes one story from the board at a time (`references/board.md`). A story is one walkable outcome, sized S or M.
 - The brief is the product. A worker cannot see your chat, so a vague brief fails quietly. Fill `templates/brief.md` per `references/brief.md`. Every lane follows `references/lane.md`, which the brief points at by absolute path.
 - One outstanding message per lane. New findings fold into the one pending brief file.
 
@@ -92,7 +97,7 @@ Default `<project>/docs/conductor/`. When the repository is public, the store mu
 roster.toml   project roster: host, lane caps, isolation, the setup per role
 STANDING.md   numbered standing orders: rule, date, active or superseded, source
 SPEC.md       Destination · Decisions so far · Not yet specified · Out of scope
-STATUS.md     lane board and the master implementation table
+STATUS.md     lane board and the story board, no percentages
 LOG.md        append-only, one dated entry per session, skipped steps with reasons
 FRICTION.md   the owner's repeated corrections, with counts (created at the first retro)
 briefs/       one brief per lane, <lane>.md, plus <lane>-next.md when a follow-up waits
@@ -107,8 +112,8 @@ Write short declarative sentences. Label each claim measured, inferred, or guess
 
 Every reply to the owner contains, in order (a playbook's **Reply** line says what goes into items 1 and 2 for that playbook):
 1. What changed since the last message, from the store and live state, not narration.
-2. Gates: each question for the owner, with options and your recommendation. These are the only asks.
-3. The implementation table.
+2. At most three questions for the owner, each answerable in one sentence, each with your recommendation. These are the only asks.
+3. The board, per lane, no percentages.
 4. A last line `YOUR NEXT ACTION:` with exactly one thing.
 
 ## Self-check

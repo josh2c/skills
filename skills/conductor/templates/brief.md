@@ -1,6 +1,8 @@
 LANE         <lane id> · role <plan|build|review|simplify|research> · <kind>/<model>/<effort>
 MODELS       <plain words: "You run on <model> at <effort> effort. Every subagent you start runs on <subagent_model>. Never start a subagent on Fable.">
 RULES        <abs path to this skill>/references/lane.md. Read it after this brief.
+STORY        <the board row verbatim: id · story · acceptance · test>
+RESTS ON     <the owner's sentence, quoted and dated, or the law or measurement; never an unowned noun>
 GOAL         <one sentence: the outcome, executable by someone with no chat access>
 WHY          <the SPEC.md part this serves, with the decision ids it depends on>
 CONTEXT      <paths, PRs and upstream reports to read first; paste an upstream report in full when this lane depends on it>
